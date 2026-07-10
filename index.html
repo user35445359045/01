@@ -165,7 +165,7 @@
     --accent:#ff4655;
     --glass:.62;
     --rad:14px;
-    --sh:.40;
+    --sh:.22;
     position:relative;display:inline-flex;align-items:center;gap:15px;
     padding:14px 20px 13px 18px;
     background:rgba(9,15,21,var(--glass));
@@ -173,7 +173,7 @@
     backdrop-filter:blur(10px) saturate(108%);
     border:1px solid rgba(255,255,255,.07);
     border-radius:var(--rad);
-    box-shadow:0 16px 40px rgba(0,0,0,var(--sh));
+    box-shadow:0 6px 18px rgba(0,0,0,var(--sh));
     color:#fff;font-family:inherit;min-width:284px;
   }
   .panel.cut{
@@ -191,18 +191,18 @@
   .panel .rr{font-size:15px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
   .panel .rr small{font-size:10px;color:#aeb8c2;font-weight:600;margin-left:3px;letter-spacing:.05em}
   .panel .div{height:1px;width:100%;background:rgba(255,255,255,.09);margin:9px 0 8px}
-  .panel .l2{display:flex;align-items:stretch;gap:16px}
+  .panel .l2{display:flex;align-items:center;gap:14px}
   .panel .stat{display:flex;flex-direction:column;gap:3px;line-height:1}
   .panel .stat .lab{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#69757f;font-weight:600}
   .panel .stat .num{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:#e9edf2;letter-spacing:.01em;display:flex;align-items:baseline;gap:3px}
   .panel .stat .num u{font-style:normal;text-decoration:none;font-size:9px;color:#7a8691;font-weight:600;letter-spacing:.06em}
   .panel .num.up{color:#5ad0a0} .panel .num.down{color:#ff5d6c}
-  .panel .sep{width:1px;background:rgba(255,255,255,.09);margin:1px 0}
+  .panel .sep{width:1px;height:15px;align-self:center;background:rgba(255,255,255,.14)}
   .panel .wl .w{color:#5ad0a0} .panel .wl .l{color:#ff6b78} .panel .wl .d{color:#566069;margin:0 5px;font-weight:500}
   /* point d'état discret (coin) : visible seulement en cas d'erreur réseau */
   .panel .trend{position:absolute;top:7px;right:9px;font-size:9px;line-height:1;color:transparent;pointer-events:none}
   .panel.flash{animation:flash .9s ease}
-  @keyframes flash{0%{box-shadow:0 0 0 0 var(--accent)}40%{box-shadow:0 0 0 6px rgba(255,70,85,0)}100%{box-shadow:0 18px 46px rgba(0,0,0,var(--sh))}}
+  @keyframes flash{0%{box-shadow:0 0 0 0 var(--accent)}40%{box-shadow:0 0 0 6px rgba(255,70,85,0)}100%{box-shadow:0 6px 18px rgba(0,0,0,var(--sh))}}
 
   /* corps en mode overlay : fond transparent pour OBS */
   body.overlay{background:transparent}
@@ -293,7 +293,7 @@
       <div class="slider"><input id="radius" type="range" min="0" max="28" value="14"><span class="val" id="radiusV">14px</span></div>
 
       <label style="margin-top:14px">Force de l'ombre</label>
-      <div class="slider"><input id="shadow" type="range" min="0" max="80" value="40"><span class="val" id="shadowV">40</span></div>
+      <div class="slider"><input id="shadow" type="range" min="0" max="80" value="22"><span class="val" id="shadowV">22</span></div>
 
       <label style="margin-top:18px">Éléments affichés</label>
       <div class="toggles">
@@ -321,9 +321,9 @@
             <div class="l1"><span class="tier" id="pvTier">Diamant 2</span><span class="rr" id="pvRR">64<small>RR</small></span></div>
             <div class="div" id="pvDiv"></div>
             <div class="l2">
-              <div class="stat" id="pvDaily"><span class="lab">Aujourd'hui</span><span class="num up" id="pvDailyV">+21 <u>RR</u></span></div>
+              <div class="stat" id="pvDaily"><span class="num up" id="pvDailyV">+21 <u>RR</u></span></div>
               <span class="sep" id="pvSep"></span>
-              <div class="stat wl" id="pvWL"><span class="lab">V / D</span><span class="num"><b class="w">4</b><span class="d">–</span><b class="l">2</b></span></div>
+              <div class="stat wl" id="pvWL"><span class="num"><b class="w">4</b><span class="d">–</span><b class="l">2</b></span></div>
             </div>
           </div>
           <span class="trend" id="pvTrend"></span>
@@ -379,9 +379,9 @@
       <div class="l1"><span class="tier" id="ovTier">—</span><span class="rr" id="ovRR">—<small>RR</small></span></div>
       <div class="div" id="ovDiv"></div>
       <div class="l2">
-        <div class="stat" id="ovDaily"><span class="lab">Aujourd'hui</span><span class="num" id="ovDailyV">—</span></div>
+        <div class="stat" id="ovDaily"><span class="num" id="ovDailyV">—</span></div>
         <span class="sep" id="ovSep"></span>
-        <div class="stat wl" id="ovWL"><span class="lab">V / D</span><span class="num"><b class="w" id="ovWLW">—</b><span class="d">–</span><b class="l" id="ovWLL">—</b></span></div>
+        <div class="stat wl" id="ovWL"><span class="num"><b class="w" id="ovWLW">—</b><span class="d">–</span><b class="l" id="ovWLL">—</b></span></div>
       </div>
     </div>
     <span class="trend" id="ovTrend"></span>
@@ -421,6 +421,22 @@ function histUrl(region, name, tag){
   return "https://api.henrikdev.xyz/valorant/v2/mmr-history/"
     + encodeURIComponent(region) + "/pc/"
     + encodeURIComponent(name) + "/" + encodeURIComponent(tag);
+}
+
+/* ---- Icônes de rang via valorant-api.com (public, sans clé) ----
+   HenrikDev ne renvoie pas d'icône fiable ; on récupère la correspondance
+   « id de palier -> image » depuis valorant-api.com, une seule fois. */
+let TIER_ICONS = null;
+async function loadTierIcons(){
+  try{
+    const res = await fetch("https://valorant-api.com/v1/competitivetiers");
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const j = await res.json();
+    const set = j.data[j.data.length - 1];       // jeu de paliers le plus récent
+    const map = {};
+    for(const t of set.tiers){ map[t.tier] = t.largeIcon; }
+    TIER_ICONS = map;
+  }catch(e){ TIER_ICONS = null; }                // sinon on retombe sur HenrikDev
 }
 
 async function apiGet(url, key){
@@ -531,7 +547,10 @@ function startOverlay(p){
       const cur = parseCurrent(await apiGet(mmrUrl(region, name, tag), key));
       $("#ovTier").textContent = frenchTier(cur.tierName);
       $("#ovRR").innerHTML = (cur.rr ?? "—") + "<small>RR</small>";
-      if(cur.icon && show.includes("r")){ $("#ovIcon").src = cur.icon; }
+      if(show.includes("r")){
+        const iconUrl = (TIER_ICONS && TIER_ICONS[cur.tierId]) || cur.icon;
+        if(iconUrl){ $("#ovIcon").src = iconUrl; }
+      }
       $("#ovTrend").textContent = ""; // pas d'erreur : point d'état masqué
 
       // flash discret sur changement de palier
@@ -559,8 +578,7 @@ function startOverlay(p){
     }
   }
 
-  tick();
-  setInterval(tick, iv * 1000);
+  loadTierIcons().finally(() => { tick(); setInterval(tick, iv * 1000); });
 }
 
 /* ===========================================================================
