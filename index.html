@@ -165,7 +165,7 @@
     --accent:#ff4655;
     --glass:.62;
     --rad:14px;
-    --sh:.22;
+    --sh:0;
     position:relative;display:inline-flex;align-items:center;gap:15px;
     padding:14px 20px 13px 18px;
     background:rgba(9,15,21,var(--glass));
@@ -180,7 +180,7 @@
     border-radius:0;
     clip-path:polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
   }
-  .panel .icon{width:52px;height:52px;padding:3px;object-fit:contain;flex:none;overflow:visible;filter:drop-shadow(0 2px 5px rgba(0,0,0,.45))}
+  .panel .icon{width:54px;height:54px;padding:7px;object-fit:contain;flex:none;overflow:visible;filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
   .panel .icon.hide{display:none}
   .panel .info{display:flex;flex-direction:column;gap:5px;min-width:0}
   .panel .l1{display:flex;align-items:baseline;gap:11px}
@@ -292,9 +292,6 @@
       <label style="margin-top:14px">Arrondi (si « arrondi »)</label>
       <div class="slider"><input id="radius" type="range" min="0" max="28" value="14"><span class="val" id="radiusV">14px</span></div>
 
-      <label style="margin-top:14px">Force de l'ombre</label>
-      <div class="slider"><input id="shadow" type="range" min="0" max="80" value="22"><span class="val" id="shadowV">22</span></div>
-
       <label style="margin-top:18px">Éléments affichés</label>
       <div class="toggles">
         <label class="tg"><input type="checkbox" id="showIcon" checked> Icône de rang</label>
@@ -331,8 +328,8 @@
       </div>
 
       <div class="obsnums">
-        <div>Largeur OBS<b>560</b></div>
-        <div>Hauteur OBS<b>220</b></div>
+        <div>Largeur OBS<b>310</b></div>
+        <div>Hauteur OBS<b>110</b></div>
       </div>
 
       <div class="warn" id="localWarn" style="display:none">
@@ -588,7 +585,7 @@ function startConfig(){
   const els = {
     riotid:$("#riotid"), region:$("#region"), apikey:$("#apikey"),
     accent:$("#accent"), opacity:$("#opacity"), radius:$("#radius"),
-    shadow:$("#shadow"), interval:$("#interval"),
+    interval:$("#interval"),
     showIcon:$("#showIcon"), showDaily:$("#showDaily"), showWL:$("#showWL"),
     urlBox:$("#urlBox"), copyBtn:$("#copyBtn"), openBtn:$("#openBtn"),
     panel:$("#previewPanel")
@@ -597,7 +594,6 @@ function startConfig(){
   // valeurs de sliders affichées
   bindVal("opacity","opacityV","%");
   bindVal("radius","radiusV","px");
-  bindVal("shadow","shadowV","");
   bindVal("interval","intervalV","s");
 
   // afficher/masquer la clé
@@ -622,7 +618,7 @@ function startConfig(){
     r.addEventListener("change", refresh));
 
   // écoute de tout changement
-  ["riotid","region","apikey","accent","opacity","radius","shadow","interval",
+  ["riotid","region","apikey","accent","opacity","radius","interval",
    "showIcon","showDaily","showWL"].forEach(id => {
     const el = els[id]; if(!el) return;
     el.addEventListener("input", refresh);
@@ -653,10 +649,9 @@ function startConfig(){
       accent: els.accent.value,
       op: +els.opacity.value,
       shape: readShape(),
-      rad: +els.radius.value,
-      sh: +els.shadow.value
+      rad: +els.radius.value
     };
-    applyStyle(els.panel, {accent:opts.accent, op:opts.op/100, shape:opts.shape, rad:opts.rad, sh:opts.sh/100});
+    applyStyle(els.panel, {accent:opts.accent, op:opts.op/100, shape:opts.shape, rad:opts.rad, sh:0});
     els.panel.classList.toggle("cut", opts.shape === "cut");
 
     $("#pvIcon").classList.toggle("hide", !els.showIcon.checked);
@@ -697,7 +692,7 @@ function startConfig(){
       name: id.name, tag: id.tag, region: els.region.value, key,
       accent: els.accent.value.replace(/^#/, ""),
       op: els.opacity.value, shape: readShape(), rad: els.radius.value,
-      sh: els.shadow.value, show: show || "r", iv: els.interval.value
+      sh: "0", show: show || "r", iv: els.interval.value
     });
     const base = location.origin + location.pathname;
     return base + "?" + q.toString();
