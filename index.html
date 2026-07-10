@@ -1,0 +1,731 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overlay Rang VALORANT — version maison</title>
+
+<!--
+  ============================================================================
+  OVERLAY RANG VALORANT — FICHIER UNIQUE, 100% VÉRIFIABLE
+  ============================================================================
+  Tout tient dans ce seul fichier. Aucune librairie externe, aucun tracking,
+  aucun serveur intermédiaire.
+
+  Le SEUL réseau utilisé :
+    - api.henrikdev.xyz  -> pour lire TON rang avec TA clé (obligatoire)
+    - media.valorant-api.com -> l'icône de rang renvoyée par l'API (image)
+
+  Deux modes dans le même fichier :
+    - Sans paramètres dans l'URL  -> page de configuration (cette interface)
+    - Avec ?name=...&key=...      -> overlay pur, à coller dans OBS
+
+  Tu peux lire chaque ligne. Cherche "fetch(" : c'est le seul endroit où une
+  requête réseau part. Il n'y en a pas d'autre.
+  ============================================================================
+-->
+
+<style>
+  :root{
+    --ink:#0f1923;        /* fond profond VALORANT */
+    --ink-2:#16232f;      /* surfaces */
+    --ink-3:#1d2d3a;      /* surfaces hautes */
+    --line:#2a3b49;       /* filets */
+    --paper:#ece8e1;      /* texte clair */
+    --mute:#8a9bab;       /* texte secondaire */
+    --coral:#ff4655;      /* accent signature VALORANT */
+    --teal:#1fc7b6;       /* hausse / victoire */
+    --shadow:0 24px 60px rgba(0,0,0,.45);
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, rgba(255,70,85,.10), transparent 60%),
+      repeating-linear-gradient(135deg, rgba(255,255,255,.012) 0 2px, transparent 2px 22px),
+      var(--ink);
+    color:var(--paper);
+    font-family:ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  /* ---------------- Page de configuration ---------------- */
+  .wrap{max-width:1080px;margin:0 auto;padding:34px 22px 80px}
+
+  .top{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-bottom:6px}
+  .brandbar{
+    width:6px;height:46px;background:var(--coral);
+    clip-path:polygon(0 0,100% 0,100% 100%,30% 100%);
+  }
+  h1{
+    font-size:clamp(26px,4vw,40px);line-height:1;margin:0;
+    text-transform:uppercase;letter-spacing:.06em;font-weight:800;
+  }
+  h1 small{display:block;font-size:13px;letter-spacing:.28em;color:var(--coral);font-weight:700;margin-bottom:8px}
+  .lede{color:var(--mute);max-width:62ch;margin:14px 0 0;font-size:15px;line-height:1.6}
+  .lede b{color:var(--paper);font-weight:600}
+
+  .grid{display:grid;grid-template-columns:1fr;gap:22px;margin-top:30px}
+  @media(min-width:920px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+
+  .card{
+    background:linear-gradient(180deg,var(--ink-2),var(--ink-3));
+    border:1px solid var(--line);border-radius:14px;padding:22px;
+  }
+  .card h2{
+    margin:0 0 4px;font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--mute);font-weight:700;
+  }
+  .card .sub{color:var(--mute);font-size:13px;margin:0 0 18px;line-height:1.5}
+
+  label{display:block;font-size:13px;font-weight:600;margin:16px 0 6px;letter-spacing:.02em}
+  label .req{color:var(--coral)}
+  .hint{color:var(--mute);font-size:12px;margin:6px 0 0;line-height:1.5}
+  .hint a{color:var(--teal)}
+
+  input[type=text],input[type=password],select{
+    width:100%;background:#0c151d;border:1px solid var(--line);color:var(--paper);
+    border-radius:9px;padding:12px 13px;font-size:15px;font-family:inherit;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--coral);box-shadow:0 0 0 3px rgba(255,70,85,.18)}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .keyrow{position:relative}
+  .keyrow button{
+    position:absolute;right:6px;top:6px;bottom:6px;padding:0 12px;border:0;border-radius:7px;
+    background:var(--line);color:var(--paper);cursor:pointer;font-size:12px;font-weight:600
+  }
+
+  .swatches{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .swatch{width:26px;height:26px;border-radius:6px;border:2px solid rgba(255,255,255,.18);cursor:pointer}
+  input[type=color]{width:46px;height:34px;padding:0;border:1px solid var(--line);border-radius:8px;background:#0c151d;cursor:pointer}
+  input[type=range]{width:100%;accent-color:var(--coral)}
+  .slider{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+  .slider .val{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;min-width:42px;text-align:right}
+
+  .toggles{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px}
+  .tg{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--paper);cursor:pointer}
+  .tg input{width:16px;height:16px;accent-color:var(--coral)}
+
+  details{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  summary{cursor:pointer;color:var(--teal);font-size:13px;font-weight:600}
+  details ol{color:var(--mute);font-size:13px;line-height:1.7;padding-left:18px;margin:10px 0 0}
+
+  /* aperçu */
+  .preview-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .ghostbtn{background:transparent;border:1px solid var(--line);color:var(--mute);border-radius:7px;padding:7px 10px;font-size:12px;cursor:pointer}
+  .ghostbtn:hover{color:var(--paper);border-color:var(--coral)}
+  .stage{
+    border-radius:12px;overflow:hidden;border:1px solid var(--line);
+    min-height:240px;display:flex;align-items:center;justify-content:center;padding:26px;
+    background:linear-gradient(120deg,#243b2e,#0f1923 60%,#3a1d22);
+  }
+  .stage.checker{
+    background-color:#888;
+    background-image:
+      linear-gradient(45deg,#bbb 25%,transparent 25%),
+      linear-gradient(-45deg,#bbb 25%,transparent 25%),
+      linear-gradient(45deg,transparent 75%,#bbb 75%),
+      linear-gradient(-45deg,transparent 75%,#bbb 75%);
+    background-size:24px 24px;background-position:0 0,0 12px,12px -12px,-12px 0;
+  }
+
+  /* sortie URL */
+  .out{margin-top:22px}
+  .urlbox{
+    background:#0c151d;border:1px solid var(--line);border-radius:9px;padding:13px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;
+    color:var(--teal);word-break:break-all;line-height:1.5;min-height:48px
+  }
+  .urlbox.empty{color:var(--mute)}
+  .actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .btn{border:0;border-radius:9px;padding:12px 18px;font-size:14px;font-weight:700;cursor:pointer;letter-spacing:.02em}
+  .btn.primary{background:var(--coral);color:#fff}
+  .btn.primary:disabled{opacity:.4;cursor:not-allowed}
+  .btn.alt{background:var(--ink-3);color:var(--paper);border:1px solid var(--line)}
+  .test{margin-top:14px;font-size:13px;min-height:20px;color:var(--mute)}
+  .test.ok{color:var(--teal)}
+  .test.err{color:var(--coral)}
+
+  .warn{
+    margin-top:18px;border:1px solid rgba(255,70,85,.4);background:rgba(255,70,85,.08);
+    border-radius:10px;padding:13px 15px;font-size:13px;line-height:1.6;color:#ffd9dc
+  }
+  .warn b{color:#fff}
+
+  .obsnums{display:flex;gap:22px;margin-top:14px;color:var(--mute);font-size:13px}
+  .obsnums b{display:block;color:var(--paper);font-size:22px;font-weight:800}
+
+  footer{color:var(--mute);font-size:12px;margin-top:40px;line-height:1.7;border-top:1px solid var(--line);padding-top:18px}
+
+  /* ============= LE PANNEAU OVERLAY (partagé aperçu + OBS) ============= */
+  .panel{
+    --accent:#ff4655;
+    --glass:.62;
+    --rad:14px;
+    --sh:.40;
+    position:relative;display:inline-flex;align-items:center;gap:15px;
+    padding:14px 20px 13px 18px;
+    background:rgba(9,15,21,var(--glass));
+    -webkit-backdrop-filter:blur(10px) saturate(108%);
+    backdrop-filter:blur(10px) saturate(108%);
+    border:1px solid rgba(255,255,255,.07);
+    border-radius:var(--rad);
+    box-shadow:0 16px 40px rgba(0,0,0,var(--sh));
+    color:#fff;font-family:inherit;min-width:284px;
+  }
+  .panel.cut{
+    border-radius:0;
+    clip-path:polygon(0 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%);
+  }
+  .panel .icon{width:54px;height:54px;object-fit:contain;flex:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))}
+  .panel .icon.hide{display:none}
+  .panel .info{display:flex;flex-direction:column;gap:5px;min-width:0}
+  .panel .l1{display:flex;align-items:baseline;gap:11px}
+  .panel .tier{
+    font-size:19px;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.03em;
+    white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.5)
+  }
+  .panel .rr{font-size:15px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .panel .rr small{font-size:10px;color:#aeb8c2;font-weight:600;margin-left:3px;letter-spacing:.05em}
+  .panel .div{height:1px;width:100%;background:rgba(255,255,255,.09);margin:9px 0 8px}
+  .panel .l2{display:flex;align-items:stretch;gap:16px}
+  .panel .stat{display:flex;flex-direction:column;gap:3px;line-height:1}
+  .panel .stat .lab{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#69757f;font-weight:600}
+  .panel .stat .num{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;color:#e9edf2;letter-spacing:.01em;display:flex;align-items:baseline;gap:3px}
+  .panel .stat .num u{font-style:normal;text-decoration:none;font-size:9px;color:#7a8691;font-weight:600;letter-spacing:.06em}
+  .panel .num.up{color:#5ad0a0} .panel .num.down{color:#ff5d6c}
+  .panel .sep{width:1px;background:rgba(255,255,255,.09);margin:1px 0}
+  .panel .wl .w{color:#5ad0a0} .panel .wl .l{color:#ff6b78} .panel .wl .d{color:#566069;margin:0 5px;font-weight:500}
+  /* point d'état discret (coin) : visible seulement en cas d'erreur réseau */
+  .panel .trend{position:absolute;top:7px;right:9px;font-size:9px;line-height:1;color:transparent;pointer-events:none}
+  .panel.flash{animation:flash .9s ease}
+  @keyframes flash{0%{box-shadow:0 0 0 0 var(--accent)}40%{box-shadow:0 0 0 6px rgba(255,70,85,0)}100%{box-shadow:0 18px 46px rgba(0,0,0,var(--sh))}}
+
+  /* corps en mode overlay : fond transparent pour OBS */
+  body.overlay{background:transparent}
+  body.overlay .wrap{display:none}
+  #overlayRoot{display:none;position:fixed;top:0;left:0;padding:8px}
+  body.overlay #overlayRoot{display:block}
+
+  @media(prefers-reduced-motion:reduce){
+    .panel.flash{animation:none}
+    .panel .trend{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- =========================== CONFIGURATION =========================== -->
+<div class="wrap">
+  <div class="top">
+    <div class="brandbar"></div>
+    <h1><small>Version maison · sans serveur</small>Overlay&nbsp;Rang</h1>
+  </div>
+  <p class="lede">
+    Renseigne ton <b>Riot ID</b>, ta région et <b>ta</b> clé API HenrikDev. La page fabrique
+    une URL à coller dans OBS (source navigateur). <b>Tout se passe dans ton navigateur</b> —
+    ce fichier n'envoie rien à un tiers, le seul appel réseau va à l'API HenrikDev avec ta clé.
+  </p>
+
+  <div class="grid">
+    <!-- Colonne réglages -->
+    <div class="card">
+      <h2>Réglages joueur</h2>
+      <p class="sub">Ces valeurs servent à construire l'URL et à interroger l'API.</p>
+
+      <label>Riot ID <span class="req">*</span></label>
+      <input id="riotid" type="text" placeholder="Pseudo#TAG" autocomplete="off" spellcheck="false">
+      <p class="hint">Nom en jeu + tag après le <b>#</b> (ex. <b>Pseudo#EUW</b>).</p>
+
+      <label>Région <span class="req">*</span></label>
+      <select id="region">
+        <option value="eu">EU — Europe</option>
+        <option value="na">NA — Amérique du Nord</option>
+        <option value="ap">AP — Asie-Pacifique</option>
+        <option value="kr">KR — Corée</option>
+        <option value="latam">LATAM — Amérique latine</option>
+        <option value="br">BR — Brésil</option>
+      </select>
+
+      <label>Clé API HenrikDev <span class="req">*</span></label>
+      <div class="keyrow">
+        <input id="apikey" type="password" placeholder="HDEV-xxxxxxxx-xxxx-..." autocomplete="off" spellcheck="false">
+        <button type="button" id="revealKey">Voir</button>
+      </div>
+      <p class="hint">Gratuite sur le <a href="https://api.henrikdev.xyz/dashboard/" target="_blank" rel="noopener">dashboard HenrikDev</a> (rejoindre leur Discord requis). C'est ta clé perso : ne la partage pas.</p>
+
+      <details>
+        <summary>Comment obtenir la clé (3 min)</summary>
+        <ol>
+          <li>Rejoins le Discord HenrikDev via le <a href="https://api.henrikdev.xyz/dashboard/" target="_blank" rel="noopener">dashboard</a>.</li>
+          <li>Valide ton compte.</li>
+          <li>Ouvre l'onglet <b>API Keys</b>.</li>
+          <li>Clique <b>Generate New Key</b> (un nom au choix, ex. « Overlay »).</li>
+          <li>Copie le <b>Token</b> généré et colle-le ci-dessus.</li>
+        </ol>
+      </details>
+
+      <h2 style="margin-top:26px">Apparence</h2>
+
+      <label>Couleur d'accent</label>
+      <div class="swatches">
+        <input id="accent" type="color" value="#ff4655">
+        <span class="swatch" style="background:#ff4655" data-c="#ff4655"></span>
+        <span class="swatch" style="background:#1fc7b6" data-c="#1fc7b6"></span>
+        <span class="swatch" style="background:#c9a227" data-c="#c9a227"></span>
+        <span class="swatch" style="background:#7a5cff" data-c="#7a5cff"></span>
+        <span class="swatch" style="background:#ffffff" data-c="#ffffff"></span>
+      </div>
+
+      <label style="margin-top:18px">Style des coins</label>
+      <div class="toggles">
+        <label class="tg"><input type="radio" name="shape" value="cut" checked> Coupé (VALORANT)</label>
+        <label class="tg"><input type="radio" name="shape" value="round"> Arrondi</label>
+      </div>
+
+      <label style="margin-top:18px">Opacité du verre</label>
+      <div class="slider"><input id="opacity" type="range" min="5" max="95" value="62"><span class="val" id="opacityV">62%</span></div>
+
+      <label style="margin-top:14px">Arrondi (si « arrondi »)</label>
+      <div class="slider"><input id="radius" type="range" min="0" max="28" value="14"><span class="val" id="radiusV">14px</span></div>
+
+      <label style="margin-top:14px">Force de l'ombre</label>
+      <div class="slider"><input id="shadow" type="range" min="0" max="80" value="40"><span class="val" id="shadowV">40</span></div>
+
+      <label style="margin-top:18px">Éléments affichés</label>
+      <div class="toggles">
+        <label class="tg"><input type="checkbox" id="showIcon" checked> Icône de rang</label>
+        <label class="tg"><input type="checkbox" id="showDaily" checked> RR du jour</label>
+        <label class="tg"><input type="checkbox" id="showWL" checked> Victoires-Défaites</label>
+      </div>
+
+      <label style="margin-top:18px">Rafraîchissement</label>
+      <div class="slider"><input id="interval" type="range" min="60" max="600" step="30" value="120"><span class="val" id="intervalV">120s</span></div>
+      <p class="hint">L'API gratuite est limitée (~30 requêtes/min). 120s laisse une marge confortable.</p>
+    </div>
+
+    <!-- Colonne aperçu + sortie -->
+    <div class="card">
+      <div class="preview-head">
+        <h2 style="margin:0">Aperçu</h2>
+        <button class="ghostbtn" id="checkerBtn">Vérifier la transparence</button>
+      </div>
+      <div class="stage" id="stage">
+        <!-- panneau d'aperçu (données fictives) -->
+        <div class="panel cut" id="previewPanel">
+          <img class="icon" id="pvIcon" alt="" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='54' height='54'><rect width='54' height='54' rx='8' fill='%23ffffff22'/></svg>">
+          <div class="info">
+            <div class="l1"><span class="tier" id="pvTier">Diamant 2</span><span class="rr" id="pvRR">64<small>RR</small></span></div>
+            <div class="div" id="pvDiv"></div>
+            <div class="l2">
+              <div class="stat" id="pvDaily"><span class="lab">Aujourd'hui</span><span class="num up" id="pvDailyV">+21 <u>RR</u></span></div>
+              <span class="sep" id="pvSep"></span>
+              <div class="stat wl" id="pvWL"><span class="lab">V / D</span><span class="num"><b class="w">4</b><span class="d">–</span><b class="l">2</b></span></div>
+            </div>
+          </div>
+          <span class="trend" id="pvTrend"></span>
+        </div>
+      </div>
+
+      <div class="obsnums">
+        <div>Largeur OBS<b>560</b></div>
+        <div>Hauteur OBS<b>220</b></div>
+      </div>
+
+      <div class="warn" id="localWarn" style="display:none">
+        <b>Tu as ouvert le fichier en local.</b> L'API HenrikDev refuse souvent les
+        requêtes venant d'un fichier ouvert directement (adresse en <i>file://</i>) :
+        le test et l'icône de rang ne marcheront pas tant que la page n'est pas
+        <b>hébergée en ligne</b>. Mets ce fichier sur GitHub Pages, ouvre-le depuis
+        son adresse <i>https://…</i>, puis réessaie.
+      </div>
+      <button class="btn alt" id="testBtn" style="margin-top:18px">Tester la connexion API</button>
+      <div class="test" id="testMsg"></div>
+
+      <div class="out">
+        <h2 style="margin-bottom:8px">URL pour OBS</h2>
+        <div class="urlbox empty" id="urlBox">Renseigne Riot ID, région et clé pour générer l'URL…</div>
+        <div class="actions">
+          <button class="btn primary" id="copyBtn" disabled>Copier l'URL</button>
+          <button class="btn alt" id="openBtn" disabled>Ouvrir pour tester</button>
+        </div>
+      </div>
+
+      <div class="warn">
+        <b>L'URL contient ta clé API.</b> Garde-la privée : ne la montre pas à l'écran pendant
+        que tu configures OBS en direct, et ne la publie nulle part. Quiconque l'a peut utiliser
+        ton quota (mais pas accéder à ton compte Riot — ce n'est pas un mot de passe).
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Outil non officiel. Données via l'API HenrikDev (non affiliée à Riot Games) et icônes
+    valorant-api.com. N'affiche que ton propre rang. Code entièrement contenu dans ce fichier —
+    cherche « fetch( » pour voir le seul endroit où une requête réseau part.
+    <br>Astuce : héberge ce fichier (ex. GitHub Pages) plutôt qu'en local — l'API accepte mieux
+    les requêtes venant d'une page hébergée en https.
+  </footer>
+</div>
+
+<!-- ============================== OVERLAY ============================== -->
+<div id="overlayRoot">
+  <div class="panel cut" id="ovPanel">
+    <img class="icon" id="ovIcon" alt="">
+    <div class="info">
+      <div class="l1"><span class="tier" id="ovTier">—</span><span class="rr" id="ovRR">—<small>RR</small></span></div>
+      <div class="div" id="ovDiv"></div>
+      <div class="l2">
+        <div class="stat" id="ovDaily"><span class="lab">Aujourd'hui</span><span class="num" id="ovDailyV">—</span></div>
+        <span class="sep" id="ovSep"></span>
+        <div class="stat wl" id="ovWL"><span class="lab">V / D</span><span class="num"><b class="w" id="ovWLW">—</b><span class="d">–</span><b class="l" id="ovWLL">—</b></span></div>
+      </div>
+    </div>
+    <span class="trend" id="ovTrend"></span>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ===========================================================================
+   PARTIE COMMUNE
+   =========================================================================== */
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+
+// Traduction des paliers anglais de l'API -> français (best effort).
+const TIER_FR = {
+  Iron:"Fer", Bronze:"Bronze", Silver:"Argent", Gold:"Or",
+  Platinum:"Platine", Diamond:"Diamant", Ascendant:"Ascendant",
+  Immortal:"Immortel", Radiant:"Radiant", Unranked:"Non classé", Unrated:"Non classé"
+};
+function frenchTier(name){
+  if(!name) return "—";
+  const m = name.match(/^([A-Za-z]+)(\s+\d+)?$/);
+  if(!m) return name;
+  const base = TIER_FR[m[1]] || m[1];
+  return base + (m[2] || "");
+}
+
+/* ---- Construction des URLs d'API (le seul réseau de tout le fichier) ---- */
+function mmrUrl(region, name, tag){
+  return "https://api.henrikdev.xyz/valorant/v3/mmr/"
+    + encodeURIComponent(region) + "/pc/"
+    + encodeURIComponent(name) + "/" + encodeURIComponent(tag);
+}
+function histUrl(region, name, tag){
+  return "https://api.henrikdev.xyz/valorant/v2/mmr-history/"
+    + encodeURIComponent(region) + "/pc/"
+    + encodeURIComponent(name) + "/" + encodeURIComponent(tag);
+}
+
+async function apiGet(url, key){
+  const res = await fetch(url, { headers: { Authorization: key } });
+  if(!res.ok){
+    let detail = "";
+    try { const j = await res.json(); detail = j.errors?.[0]?.message || ""; } catch(e){}
+    const err = new Error(detail || ("HTTP " + res.status));
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+/* ---- Lecture défensive des réponses (les schémas varient selon versions) ---- */
+function parseCurrent(json){
+  const d = json && json.data ? json.data : {};
+  const c = d.current || d || {};
+  const tier = c.tier || {};
+  return {
+    tierName: tier.name ?? c.currenttier_patched ?? "—",
+    tierId:   tier.id   ?? c.currenttier ?? null,
+    rr:       (c.rr ?? c.ranking_in_tier),
+    lastChange: (c.last_change ?? c.mmr_change_to_last_game ?? null),
+    icon: (c.images && (c.images.large || c.images.small)) || null
+  };
+}
+
+function startOfTodayMs(){
+  const d = new Date(); d.setHours(0,0,0,0); return d.getTime();
+}
+function entryTimeMs(e){
+  if(e == null) return null;
+  if(typeof e.date === "number") return e.date < 1e12 ? e.date*1000 : e.date;
+  if(e.date && typeof e.date === "object" && e.date.raw != null)
+    return e.date.raw < 1e12 ? e.date.raw*1000 : e.date.raw;
+  if(e.date_raw != null) return e.date_raw < 1e12 ? e.date_raw*1000 : e.date_raw;
+  if(typeof e.date === "string"){ const t = Date.parse(e.date); return isNaN(t) ? null : t; }
+  return null;
+}
+function entryChange(e){
+  if(e == null) return null;
+  return (e.last_change ?? e.mmr_change_to_last_game ?? null);
+}
+// Stats du jour à partir de l'historique. La V/D est dérivée du signe du
+// changement de RR (positif = victoire, négatif = défaite). Approximation
+// suffisante pour un overlay, et ne coûte qu'un appel de plus.
+function parseToday(json){
+  let list = json && json.data ? (json.data.history || json.data) : null;
+  if(!Array.isArray(list)) return null;
+  const since = startOfTodayMs();
+  let rr = 0, w = 0, l = 0, counted = 0;
+  for(const e of list){
+    const t = entryTimeMs(e);
+    if(t == null || t < since) continue;
+    const ch = entryChange(e);
+    if(ch == null) continue;
+    rr += ch; counted++;
+    if(ch > 0) w++; else if(ch < 0) l++;
+  }
+  return { rr, w, l, counted };
+}
+
+/* ===========================================================================
+   AIGUILLAGE : overlay si l'URL a des paramètres, sinon configuration
+   =========================================================================== */
+const params = new URLSearchParams(location.search);
+if(params.get("name") && params.get("key")){
+  startOverlay(params);
+} else {
+  startConfig();
+}
+
+/* ===========================================================================
+   MODE OVERLAY
+   =========================================================================== */
+function startOverlay(p){
+  document.body.classList.add("overlay");
+
+  const region = (p.get("region") || "eu").toLowerCase();
+  const name   = p.get("name");
+  const tag    = p.get("tag") || "";
+  const key    = p.get("key");
+  const accent = "#" + (p.get("accent") || "ff4655").replace(/^#/, "");
+  const op     = clamp(parseInt(p.get("op") || "62", 10), 5, 95) / 100;
+  const shape  = p.get("shape") === "round" ? "round" : "cut";
+  const rad    = clamp(parseInt(p.get("rad") || "14", 10), 0, 28);
+  const sh     = clamp(parseInt(p.get("sh") || "40", 10), 0, 80) / 100;
+  const show   = p.get("show") || "rdw"; // r=icone, d=rr du jour, w=v/d
+  const iv     = clamp(parseInt(p.get("iv") || "120", 10), 30, 1800);
+
+  const panel = $("#ovPanel");
+  applyStyle(panel, {accent, op, shape, rad, sh});
+  if(shape !== "cut"){ panel.classList.remove("cut"); }
+
+  // visibilité des éléments
+  $("#ovIcon").style.display  = show.includes("r") ? "" : "none";
+  const showD = show.includes("d"), showW = show.includes("w");
+  $("#ovDaily").style.display = showD ? "" : "none";
+  $("#ovWL").style.display    = showW ? "" : "none";
+  $("#ovSep").style.display   = (showD && showW) ? "" : "none";
+  $("#ovDiv").style.display   = (showD || showW) ? "" : "none";
+
+  let prevTierId = null;
+
+  async function tick(){
+    try{
+      const cur = parseCurrent(await apiGet(mmrUrl(region, name, tag), key));
+      $("#ovTier").textContent = frenchTier(cur.tierName);
+      $("#ovRR").innerHTML = (cur.rr ?? "—") + "<small>RR</small>";
+      if(cur.icon && show.includes("r")){ $("#ovIcon").src = cur.icon; }
+      $("#ovTrend").textContent = ""; // pas d'erreur : point d'état masqué
+
+      // flash discret sur changement de palier
+      if(prevTierId != null && cur.tierId != null && cur.tierId !== prevTierId){
+        panel.classList.remove("flash"); void panel.offsetWidth; panel.classList.add("flash");
+      }
+      prevTierId = cur.tierId;
+
+      // stats du jour (appel séparé, n'empêche pas l'affichage du rang si échec)
+      if(showD || showW){
+        try{
+          const today = parseToday(await apiGet(histUrl(region, name, tag), key));
+          if(today){
+            const dv = $("#ovDailyV");
+            dv.innerHTML = (today.rr > 0 ? "+" : "") + today.rr + " <u>RR</u>";
+            dv.className = "num " + (today.rr > 0 ? "up" : (today.rr < 0 ? "down" : ""));
+            $("#ovWLW").textContent = today.w;
+            $("#ovWLL").textContent = today.l;
+          }
+        }catch(e){ /* on garde la dernière valeur connue */ }
+      }
+    }catch(e){
+      // erreur sur le rang : on laisse la dernière valeur, point d'état visible
+      const tr = $("#ovTrend"); tr.textContent = "•"; tr.style.color = accent; tr.title = e.message;
+    }
+  }
+
+  tick();
+  setInterval(tick, iv * 1000);
+}
+
+/* ===========================================================================
+   MODE CONFIGURATION
+   =========================================================================== */
+function startConfig(){
+  const els = {
+    riotid:$("#riotid"), region:$("#region"), apikey:$("#apikey"),
+    accent:$("#accent"), opacity:$("#opacity"), radius:$("#radius"),
+    shadow:$("#shadow"), interval:$("#interval"),
+    showIcon:$("#showIcon"), showDaily:$("#showDaily"), showWL:$("#showWL"),
+    urlBox:$("#urlBox"), copyBtn:$("#copyBtn"), openBtn:$("#openBtn"),
+    panel:$("#previewPanel")
+  };
+
+  // valeurs de sliders affichées
+  bindVal("opacity","opacityV","%");
+  bindVal("radius","radiusV","px");
+  bindVal("shadow","shadowV","");
+  bindVal("interval","intervalV","s");
+
+  // afficher/masquer la clé
+  $("#revealKey").addEventListener("click", () => {
+    const k = els.apikey;
+    k.type = k.type === "password" ? "text" : "password";
+    $("#revealKey").textContent = k.type === "password" ? "Voir" : "Cacher";
+  });
+
+  // pastilles de couleur
+  document.querySelectorAll(".swatch").forEach(s => {
+    s.addEventListener("click", () => { els.accent.value = s.dataset.c; refresh(); });
+  });
+
+  // damier de transparence
+  $("#checkerBtn").addEventListener("click", () => {
+    $("#stage").classList.toggle("checker");
+  });
+
+  // forme des coins
+  document.querySelectorAll('input[name=shape]').forEach(r =>
+    r.addEventListener("change", refresh));
+
+  // écoute de tout changement
+  ["riotid","region","apikey","accent","opacity","radius","shadow","interval",
+   "showIcon","showDaily","showWL"].forEach(id => {
+    const el = els[id]; if(!el) return;
+    el.addEventListener("input", refresh);
+    el.addEventListener("change", refresh);
+  });
+
+  // boutons URL
+  els.copyBtn.addEventListener("click", async () => {
+    try{ await navigator.clipboard.writeText(els.urlBox.textContent); els.copyBtn.textContent = "Copié ✓";
+         setTimeout(()=>els.copyBtn.textContent="Copier l'URL",1500); }
+    catch(e){ /* clipboard indisponible */ }
+  });
+  els.openBtn.addEventListener("click", () => {
+    const u = currentUrl(); if(u) window.open(u, "_blank", "noopener");
+  });
+
+  // test de connexion
+  $("#testBtn").addEventListener("click", testConnection);
+
+  // avertissement si la page est ouverte en local (file://) -> l'API sera bloquée
+  if(location.protocol === "file:"){ $("#localWarn").style.display = ""; }
+
+  function readShape(){ return (document.querySelector('input[name=shape]:checked')||{}).value || "cut"; }
+
+  function refresh(){
+    // styliser l'aperçu en direct
+    const opts = {
+      accent: els.accent.value,
+      op: +els.opacity.value,
+      shape: readShape(),
+      rad: +els.radius.value,
+      sh: +els.shadow.value
+    };
+    applyStyle(els.panel, {accent:opts.accent, op:opts.op/100, shape:opts.shape, rad:opts.rad, sh:opts.sh/100});
+    els.panel.classList.toggle("cut", opts.shape === "cut");
+
+    $("#pvIcon").classList.toggle("hide", !els.showIcon.checked);
+    const sd = els.showDaily.checked, sw = els.showWL.checked;
+    $("#pvDaily").style.display = sd ? "" : "none";
+    $("#pvWL").style.display = sw ? "" : "none";
+    $("#pvSep").style.display = (sd && sw) ? "" : "none";
+    $("#pvDiv").style.display = (sd || sw) ? "" : "none";
+
+    // (re)générer l'URL
+    const u = currentUrl();
+    if(u){
+      els.urlBox.textContent = u; els.urlBox.classList.remove("empty");
+      els.copyBtn.disabled = false; els.openBtn.disabled = false;
+    } else {
+      els.urlBox.textContent = "Renseigne Riot ID, région et clé pour générer l'URL…";
+      els.urlBox.classList.add("empty");
+      els.copyBtn.disabled = true; els.openBtn.disabled = true;
+    }
+  }
+
+  function parseRiotId(){
+    const raw = (els.riotid.value || "").trim();
+    if(!raw.includes("#")) return null;
+    const i = raw.lastIndexOf("#");
+    const name = raw.slice(0, i).trim();
+    const tag = raw.slice(i+1).trim();
+    if(!name || !tag) return null;
+    return {name, tag};
+  }
+
+  function currentUrl(){
+    const id = parseRiotId();
+    const key = (els.apikey.value || "").trim();
+    if(!id || !key) return null;
+    const show = (els.showIcon.checked ? "r" : "") + (els.showDaily.checked ? "d" : "") + (els.showWL.checked ? "w" : "");
+    const q = new URLSearchParams({
+      name: id.name, tag: id.tag, region: els.region.value, key,
+      accent: els.accent.value.replace(/^#/, ""),
+      op: els.opacity.value, shape: readShape(), rad: els.radius.value,
+      sh: els.shadow.value, show: show || "r", iv: els.interval.value
+    });
+    const base = location.origin + location.pathname;
+    return base + "?" + q.toString();
+  }
+
+  async function testConnection(){
+    const id = parseRiotId();
+    const key = (els.apikey.value || "").trim();
+    const msg = $("#testMsg");
+    if(!id || !key){ msg.className="test err"; msg.textContent="Renseigne d'abord le Riot ID et la clé."; return; }
+    msg.className="test"; msg.textContent="Connexion…";
+    try{
+      const cur = parseCurrent(await apiGet(mmrUrl(els.region.value, id.name, id.tag), key));
+      msg.className="test ok";
+      msg.textContent = "OK — " + frenchTier(cur.tierName) + (cur.rr!=null ? " · "+cur.rr+" RR" : "");
+    }catch(e){
+      msg.className="test err";
+      let t;
+      if(e.status===401||e.status===403) t="clé refusée — vérifie ou régénère ta clé HenrikDev";
+      else if(e.status===404) t="joueur introuvable — vérifie le Riot ID (Pseudo#TAG) et la région";
+      else if(e.status===429) t="trop de requêtes — réessaie dans une minute";
+      else if(e instanceof TypeError) t="requête bloquée — la page doit être hébergée en ligne (GitHub Pages) et un bloqueur de pub peut l'empêcher ; ça ne marche pas en local";
+      else t=e.message;
+      msg.textContent = "Échec : " + t;
+    }
+  }
+
+  refresh();
+}
+
+/* ---- utilitaires partagés ---- */
+function clamp(n, lo, hi){ n = isNaN(n) ? lo : n; return Math.max(lo, Math.min(hi, n)); }
+
+function applyStyle(panel, {accent, op, shape, rad, sh}){
+  panel.style.setProperty("--accent", accent);
+  panel.style.setProperty("--glass", op);
+  panel.style.setProperty("--sh", sh);
+  panel.style.setProperty("--rad", (shape === "cut" ? 0 : rad) + "px");
+}
+
+function bindVal(rangeId, outId, suffix){
+  const r = document.getElementById(rangeId), o = document.getElementById(outId);
+  if(!r || !o) return;
+  const upd = () => o.textContent = r.value + suffix;
+  r.addEventListener("input", upd); upd();
+}
+</script>
+</body>
+</html>
