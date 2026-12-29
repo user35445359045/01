@@ -232,11 +232,14 @@
   .bande.ko .err{display:block}
   body.overlay.sbande #overlayRoot{padding:0}
   /* Grande largeur (scène verticale, source 1010 x 76) : même bandeau, plus gros */
+  #ovBande2{display:none}
+  /* Source 1010 x 130 : le grand en haut (vertical), le petit dessous à y = 80 (horizontal), à rogner sur chaque toile */
+  @media (min-width:700px) and (min-height:120px){ body.overlay.sbande #ovBande2{display:flex;position:absolute;left:0;top:80px} }
   @media (min-width:700px){
-    body.overlay.sbande .bande{width:1010px;height:76px;padding:8px;border-width:4px;border-radius:18px}
-    body.overlay.sbande .bande .case{width:487px;border-radius:10px}
-    body.overlay.sbande .bande .vd{gap:.35em}
-    body.overlay.sbande .bande .vd b{padding:.2em .5em;border-width:3px;border-radius:9px}
+    body.overlay.sbande #ovBande{width:1010px;height:76px;padding:8px;border-width:4px;border-radius:18px}
+    body.overlay.sbande #ovBande .case{width:487px;border-radius:10px}
+    body.overlay.sbande #ovBande .vd{gap:.35em}
+    body.overlay.sbande #ovBande .vd b{padding:.2em .5em;border-width:3px;border-radius:9px}
   }
   .hidden{display:none!important}
 
@@ -414,6 +417,7 @@
 <!-- ============================== OVERLAY ============================== -->
 <div id="overlayRoot">
   <div class="bande" id="ovBande"><div class="case"></div><div class="infos"></div><span class="err"></span></div>
+  <div class="bande" id="ovBande2"><div class="case"></div><div class="infos"></div><span class="err"></span></div>
   <div class="panel cut" id="ovPanel">
     <img class="icon" id="ovIcon" alt="">
     <div class="info">
@@ -598,7 +602,9 @@ function dessineBande(el, d, t){
 }
 function lanceBande(el, d){
   const b = { t0: performance.now() };
-  const f = now => { if(!el.classList.contains("hidden")) dessineBande(el, d, Math.max(0, now - b.t0) / 1000); requestAnimationFrame(f); };
+  const els = [].concat(el);
+  const f = now => { els.forEach(x => { if(x.offsetWidth) dessineBande(x, d, Math.max(0, now - b.t0) / 1000); }); requestAnimationFrame(f); };
+  addEventListener("resize", () => els.forEach(x => [...x.children].forEach(z => { z._sig = null; })));   // recalcule la taille des textes
   (document.fonts ? document.fonts.load('16px "ChxArchivo"') : Promise.resolve()).then(() => requestAnimationFrame(f));
   return b;
 }
@@ -609,30 +615,30 @@ function lanceBande(el, d){
 function startBande(p){
   document.body.classList.add("overlay", "sbande");
   $("#ovPanel").classList.add("hidden");
-  const el = $("#ovBande"), key = p.get("key");
+  const els = [$("#ovBande"), $("#ovBande2")], key = p.get("key");
   const who = [(p.get("region") || "eu").toLowerCase(), p.get("name"), p.get("tag") || ""];
   const iv = clamp(parseInt(p.get("iv") || "60", 10), 30, 1800);
   const st = { tier:"—", rr:NaN, day:null, w:0, l:0 };
-  const boucle = lanceBande(el, st);
+  const boucle = lanceBande(els, st);
   async function tick(){
     try{
       const cur = parseCurrent(await apiGet(mmrUrl(...who), key));
       const tier = frenchTier(cur.tierName), rr = Number(cur.rr ?? NaN);
       if(tier !== st.tier || !Object.is(rr, st.rr)) boucle.t0 = performance.now();   // du nouveau : on revient sur le rang
       st.tier = tier; st.rr = rr;
-      el.classList.remove("ko");
+      els.forEach(x => x.classList.remove("ko"));
       try{
         const t = parseToday(await apiGet(histUrl(...who), key));
         if(t){ st.day = t.rr; st.w = t.w; st.l = t.l; }
       }catch(e){ /* on garde la dernière valeur connue */ }
-    }catch(e){ el.classList.add("ko"); el.title = e.message; }
+    }catch(e){ els.forEach(x => x.classList.add("ko")); }
   }
   tick(); setInterval(tick, iv * 1000);
 }
 
 function startOverlay(p){
   if(p.get("style") === "bande") return startBande(p);   // un ancien lien (sans style) garde l'ancien panneau
-  $("#ovBande").classList.add("hidden");
+  $("#ovBande").classList.add("hidden"); $("#ovBande2").classList.add("hidden");
   document.body.classList.add("overlay");
 
   const region = (p.get("region") || "eu").toLowerCase();
