@@ -222,7 +222,7 @@
   .bande small{font-size:.62em}
   .bande .case{width:184px;padding:0;position:relative;overflow:hidden}
   .bande .infos{position:relative;padding:0;overflow:hidden}
-  .bande .l{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;will-change:transform,opacity}
+  .bande .l{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:.875em;will-change:transform,opacity}
   .bande .vd{display:flex;gap:5px;font-size:.88em}
   .bande .vd b{font-weight:400;border-radius:6px;padding:6px 8px;border:2px solid #d5d5d5}
   .bande .vd b:first-child{background:#e8e8e8;border-color:#e8e8e8;color:#181818}
@@ -231,6 +231,13 @@
   .bande .err{position:absolute;right:4px;top:3px;width:4px;height:4px;border-radius:50%;background:#d5d5d5;display:none}
   .bande.ko .err{display:block}
   body.overlay.sbande #overlayRoot{padding:0}
+  /* Grande largeur (scène verticale, source 1010 x 76) : même bandeau, plus gros */
+  @media (min-width:700px){
+    body.overlay.sbande .bande{width:1010px;height:76px;padding:8px;border-width:4px;border-radius:18px}
+    body.overlay.sbande .bande .case{width:487px;border-radius:10px}
+    body.overlay.sbande .bande .vd{gap:.35em}
+    body.overlay.sbande .bande .vd b{padding:.2em .5em;border-width:3px;border-radius:9px}
+  }
   .hidden{display:none!important}
 
   /* corps en mode overlay : fond transparent pour OBS */
@@ -566,10 +573,11 @@ function zoneBande(z, avant, apres, k){
     z._sig = sig;
     z.innerHTML = (sig === apres ? "" : '<div class="l">' + avant + "</div>") + '<div class="l">' + apres + "</div>";
     z.querySelectorAll(".l").forEach(l => {                                    // fait tenir les textes longs
-      for(let f = 16; f > 10; f -= .5){
+      const max = z.parentNode.offsetHeight > 60 ? 36 : 16;
+      for(let f = max; f > max * .62; f -= .5){
         l.style.fontSize = f + "px";
         if([...l.childNodes].reduce((a, c) => { const r = document.createRange(); r.selectNode(c);
-            return a + r.getBoundingClientRect().width; }, 14 * (l.children.length > 1 && z.className === "infos" ? 1 : 0)) <= z.clientWidth - 14) break;
+            return a + r.getBoundingClientRect().width; }, .875 * f * (l.children.length > 1 && z.className === "infos" ? 1 : 0)) <= z.clientWidth - 14) break;
       }
     });
   }
